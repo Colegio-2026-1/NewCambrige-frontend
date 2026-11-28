@@ -175,7 +175,7 @@ const InstrumentosPage = () => {
 
   const menuItems = [
     { label: "Inicio", icon: <Icon path={mdiHome} size="32px" />, path: "/home" },
-    { label: "Usuarios", icon: <Icon path={mdiAccount} size="32px" />, path: "/parametrizacion/usuarios" },
+    { label: "Usuarios", icon: <Icon path={mdiAccount} size="32px" />, path: "/parametrizacion/usuarios", soloAdmin: true },
     { label: "Año Escolar", icon: <Icon path={mdiCalendar} size="32px" />, path: "/parametrizacion/anio-escolar" },
     { label: "Pruebas", icon: <Icon path={mdiTestTube} size="32px" />, path: "/parametrizacion/pruebas" },
     { label: "Instrumentos", icon: <Icon path={mdiGuitarElectric} size="32px" />, path: "/parametrizacion/instrumentos" },
@@ -208,7 +208,7 @@ const InstrumentosPage = () => {
   }, [instrumentos, filtros]);
 
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = user?.tipo_usuario === "admin" ? "Administrador" : roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
 
   return (
     <div className="dashboard-container">

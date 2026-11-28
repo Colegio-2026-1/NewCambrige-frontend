@@ -28,7 +28,7 @@ export default function PupitrePage() {
   const { user, roles, loadingRoles, logout } = useAuth();
 
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = user?.tipo_usuario === "admin" ? "Administrador" : roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
 
   const [fila, setFila]   = useState(null);
   const [modal, setModal] = useState(false);

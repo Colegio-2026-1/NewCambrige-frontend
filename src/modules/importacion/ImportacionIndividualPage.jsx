@@ -27,7 +27,7 @@ export default function ImportacionIndividualPage() {
 
   const isEstudiante = tipo === "estudiante";
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = user?.tipo_usuario === "admin" ? "Administrador" : roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
 
   // ── Datos ──────────────────────────────────────────────
   const [registros,   setRegistros]   = useState([]);

@@ -12,6 +12,7 @@ import Alert from "../../components/shared/Alert";
 import { useAuth } from "../../api/AuthContext";
 import {
   obtenerUsuariosRequest,
+  obtenerActividadesRequest,
   crearUsuarioRequest,
   actualizarUsuarioRequest,
   asignarRolesRequest
@@ -23,17 +24,36 @@ import {
   mdiGuitarElectric, mdiCube, mdiBook, mdiAccountGroup,
 } from '@mdi/js';
 
-const mapaRolesFrontendABackend = {
-  "Robot": "robot", "Salón": "salon", "Tesorería": "tesoreria",
-  "Rectoría": "rectoria", "Uniformes": "uniformes", "Banda": "banda",
-  "Parametrización": "parametrizacion", "Dashboard": "dashboard", "Titular": "titular"
+// Etiquetas amigables para las actividades del backend.
+const ETIQUETAS_ACTIVIDAD = {
+  titular: "Titular",
+  tesoreria: "Tesorería",
+  secretaria: "Secretaría",
+  banda: "Banda",
+  salon: "Salón",
+  uniformes: "Uniformes",
+  rectoria: "Rectoría",
+  importacion: "Importación",
+  paz_y_salvo: "Paz y Salvo",
 };
 
-const mapaRolesBackendAFrontend = Object.fromEntries(
-  Object.entries(mapaRolesFrontendABackend).map(([k, v]) => [v, k])
-);
+// Actividades que el backend valida actualmente en algún endpoint.
+// `salon`, `importacion` y `paz_y_salvo` siguen existiendo en la tabla `rol`
+// por compatibilidad, pero hoy no desbloquean ningún módulo (Importación es
+// exclusivo de administradores), así que no se ofrecen para asignar.
+const ACTIVIDADES_CON_ACCESO = [
+  "titular",
+  "tesoreria",
+  "secretaria",
+  "banda",
+  "uniformes",
+  "rectoria",
+];
 
-const rolesDisponibles = Object.keys(mapaRolesFrontendABackend);
+// Respaldo por si el endpoint de actividades falla.
+const ACTIVIDADES_RESPALDO = ACTIVIDADES_CON_ACCESO;
+
+const etiquetaActividad = (nombre) => ETIQUETAS_ACTIVIDAD[nombre] || nombre;
 
 const UsuariosPage = () => {
   const { user, roles, loadingRoles, logout } = useAuth();
@@ -41,6 +61,7 @@ const UsuariosPage = () => {
   const [usuarios, setUsuarios] = useState([]);
   const [usuarioSeleccionado, setUsuarioSeleccionado] = useState(null);
   const [filtros, setFiltros] = useState({ busqueda: "" });
+  const [actividadesDisponibles, setActividadesDisponibles] = useState(ACTIVIDADES_RESPALDO);
 
   const [searchKey, setSearchKey] = useState(0);
 
@@ -57,30 +78,53 @@ const UsuariosPage = () => {
       const response = await obtenerUsuariosRequest();
       setUsuarios(response.data || []);
       setUsuarioSeleccionado(null);
-    } catch (error) {
+    } catch {
       showAlert("error", "Error al cargar la lista de usuarios.");
     }
   };
 
-  useEffect(() => { cargarUsuarios(); }, []);
+  const cargarActividades = async () => {
+    try {
+      const response = await obtenerActividadesRequest();
+      const nombres = (response.data || [])
+        .map((actividad) => actividad?.nombre)
+        .filter((nombre) => ACTIVIDADES_CON_ACCESO.includes(nombre));
+      if (nombres.length > 0) setActividadesDisponibles(nombres);
+    } catch {
+      // Se mantiene el respaldo local.
+    }
+  };
+
+  useEffect(() => {
+    cargarUsuarios();
+    cargarActividades();
+  }, []);
 
   const abrirModalCrear = () => {
     setModalMode("crear");
-    setFormValues({ nombre: "", documento: "", password: "", roles: [], estado: true });
+    setFormValues({
+      nombre: "",
+      documento: "",
+      password: "",
+      tipo_usuario: "usuario",
+      roles: [],
+      estado: true,
+    });
     setModalOpen(true);
   };
 
   const abrirModalEditar = () => {
     if (!usuarioSeleccionado) return;
-    const rolesLimpios = (usuarioSeleccionado.roles || []).filter(r => r && typeof r === 'string');
-    const rolesVisuales = rolesLimpios.map(r => mapaRolesBackendAFrontend[r] || r);
-    
+    const actividadesLimpios = (usuarioSeleccionado.roles || [])
+      .filter(r => r && typeof r === 'string');
+
     setModalMode("editar");
     setFormValues({
       nombre: usuarioSeleccionado.nombre,
       password: "",
       estado: usuarioSeleccionado.estado ?? true,
-      roles: rolesVisuales
+      tipo_usuario: usuarioSeleccionado.tipo_usuario || "usuario",
+      roles: actividadesLimpios,
     });
     setModalOpen(true);
   };
@@ -89,19 +133,20 @@ const UsuariosPage = () => {
     setFormValues(prev => ({ ...prev, [key]: value }));
   };
 
-  const toggleRol = (rol) => {
+  const toggleActividad = (actividad) => {
     setFormValues(prev => {
-      const currentRoles = prev.roles || [];
-      const newRoles = currentRoles.includes(rol)
-        ? currentRoles.filter(r => r !== rol)
-        : [...currentRoles, rol];
-      return { ...prev, roles: newRoles };
+      const actuales = prev.roles || [];
+      const nuevas = actuales.includes(actividad)
+        ? actuales.filter(r => r !== actividad)
+        : [...actuales, actividad];
+      return { ...prev, roles: nuevas };
     });
   };
 
   const guardarUsuario = async () => {
     try {
-      const rolesParaBackend = (formValues.roles || []).map(r => mapaRolesFrontendABackend[r]);
+      const esAdmin = formValues.tipo_usuario === "admin";
+      const actividadesParaBackend = esAdmin ? [] : (formValues.roles || []);
 
       if (modalMode === "crear") {
         if (!formValues.nombre || !formValues.documento || !formValues.password) {
@@ -111,16 +156,21 @@ const UsuariosPage = () => {
           nombre: formValues.nombre,
           documento: formValues.documento,
           password: formValues.password,
-          roles: rolesParaBackend,
+          tipo_usuario: formValues.tipo_usuario || "usuario",
+          roles: actividadesParaBackend,
           estado: formValues.estado ?? true
         });
         showAlert("success", "Usuario creado correctamente.");
       } else {
-        const payloadBasico = { nombre: formValues.nombre, estado: formValues.estado };
+        const payloadBasico = {
+          nombre: formValues.nombre,
+          estado: formValues.estado,
+          tipo_usuario: formValues.tipo_usuario || "usuario",
+        };
         if (formValues.password) payloadBasico.password = formValues.password;
 
         await actualizarUsuarioRequest(usuarioSeleccionado.id_usuario, payloadBasico);
-        await asignarRolesRequest(usuarioSeleccionado.id_usuario, { roles: rolesParaBackend });
+        await asignarRolesRequest(usuarioSeleccionado.id_usuario, { roles: actividadesParaBackend });
         showAlert("success", "Usuario actualizado correctamente.");
       }
 
@@ -133,7 +183,7 @@ const UsuariosPage = () => {
 
   const menuItems = [
     { label: "Inicio", icon: <Icon path={mdiHome} size="32px" />, path: "/home" },
-    { label: "Usuarios", icon: <Icon path={mdiAccount} size="32px" />, path: "/parametrizacion/usuarios" },
+    { label: "Usuarios", icon: <Icon path={mdiAccount} size="32px" />, path: "/parametrizacion/usuarios", soloAdmin: true },
     { label: "Año Escolar", icon: <Icon path={mdiCalendar} size="32px" />, path: "/parametrizacion/anio-escolar" },
     { label: "Pruebas", icon: <Icon path={mdiTestTube} size="32px" />, path: "/parametrizacion/pruebas" },
     { label: "Instrumentos", icon: <Icon path={mdiGuitarElectric} size="32px" />, path: "/parametrizacion/instrumentos" },
@@ -151,6 +201,15 @@ const UsuariosPage = () => {
       render: (val) => <span style={{ fontFamily: 'Roboto, sans-serif', fontWeight: 400 }}>{val}</span>
     },
     {
+      key: "tipo_usuario",
+      label: "Tipo",
+      render: (val) => (
+        <span className={val === 'admin' ? 'badge--ok' : 'badge--no'}>
+          {val === 'admin' ? 'Administrador' : 'Usuario'}
+        </span>
+      )
+    },
+    {
       key: "estado",
       label: "Estado",
       render: (val) => <span className={val ? 'badge--ok' : 'badge--no'}>{val ? 'Activo' : 'Inactivo'}</span>
@@ -164,15 +223,19 @@ const UsuariosPage = () => {
       .filter(u => u.nombre.toLowerCase().includes(termino) || u.id_usuario.toString().includes(termino))
       .map(u => ({
         ...u,
-        rolesStr: (u.roles || [])
-          .filter(r => r && typeof r === 'string')
-          .map(r => mapaRolesBackendAFrontend[r] || r)
-          .join(" - ")
+        tipo_usuario: u.tipo_usuario || "usuario",
+        rolesStr: u.tipo_usuario === "admin"
+          ? "Acceso total"
+          : (u.roles || [])
+              .filter(r => r && typeof r === 'string')
+              .map(etiquetaActividad)
+              .join(" - ")
       }));
   }, [usuarios, filtros]);
 
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = user?.tipo_usuario === "admin" ? "Administrador" : roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const esAdminFormulario = formValues.tipo_usuario === "admin";
 
   return (
     <div className="dashboard-container">
@@ -291,20 +354,40 @@ const UsuariosPage = () => {
             </div>
           </div>
 
-          {/* Sección de Roles/Actividades */}
+          {/* Tipo de usuario */}
+          <div style={{ display: "flex", flexDirection: "column", width: "100%", marginTop: "16px" }}>
+            <label className="modal-label" style={{ paddingTop: 0 }}>Tipo de usuario</label>
+            <select
+              className="modal-input"
+              value={formValues.tipo_usuario || "usuario"}
+              onChange={(e) => handleModalChange("tipo_usuario", e.target.value)}
+            >
+              <option value="usuario">Usuario</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+
+          {/* Sección de Actividades */}
           <div className="usuarios-roles-section" style={{ marginTop: "35px" }}>
             <h4 className="usuarios-roles-title" style={{ marginBottom: "15px" }}>ACTIVIDADES</h4>
-            <div className="usuarios-roles-grid">
-              {rolesDisponibles.map(rol => (
-                <button
-                  key={rol}
-                  className={`usuarios-rol-btn ${(formValues.roles || []).includes(rol) ? "active" : ""}`}
-                  onClick={(e) => { e.preventDefault(); toggleRol(rol); }}
-                >
-                  {rol}
-                </button>
-              ))}
-            </div>
+            {esAdminFormulario ? (
+              <p className="usuarios-admin-note">
+                Los administradores tienen acceso total al sistema y no necesitan actividades asignadas.
+              </p>
+            ) : (
+              <div className="usuarios-roles-grid">
+                {actividadesDisponibles.map(actividad => (
+                  <button
+                    key={actividad}
+                    type="button"
+                    className={`usuarios-rol-btn ${(formValues.roles || []).includes(actividad) ? "active" : ""}`}
+                    onClick={(e) => { e.preventDefault(); toggleActividad(actividad); }}
+                  >
+                    {etiquetaActividad(actividad)}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Botones de Acción */}

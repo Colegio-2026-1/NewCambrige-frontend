@@ -23,13 +23,12 @@ const PrestamosPage = () => {
   const { user, roles } = useAuth();
 
   const primerRol = roles?.[0];
-  const rolTexto = typeof primerRol === 'object' ? primerRol.nombre : (primerRol || "Banda");
+  const rolTexto = user?.tipo_usuario === "admin" ? "Administrador" : (typeof primerRol === 'object' ? primerRol.nombre : (primerRol || "Banda"));
  
   const estudianteSel = prestamos.estudianteSeleccionado;
   const tieneP = estudianteSel ? prestamos.prestamos.some(p => String(p.id_estudiante) === String(estudianteSel.id_estudiante) && p.estado_entrega === "prestado") : false;
 
 
-  if (prestamos.loading) return <div>Cargando...</div>;
 
   const menuBanda = [
   { 

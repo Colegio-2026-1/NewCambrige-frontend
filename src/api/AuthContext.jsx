@@ -149,9 +149,32 @@ const logout = useCallback(
       document.removeEventListener("visibilitychange", handleVisibility);
   }, [checkAuth]);
 
+  // ── Acceso por tipo_usuario + actividades ────────────────────────────────
+  // "admin" tiene acceso total; el resto depende de las actividades asignadas.
+  const tipoUsuario = user?.tipo_usuario ?? null;
+  const isAdmin = tipoUsuario === "admin";
+
+  const tieneAcceso = useCallback(
+    (actividades = []) => {
+      if (isAdmin) return true;
+      const lista = Array.isArray(actividades) ? actividades : [];
+      if (lista.length === 0) return false;
+      return lista.some((actividad) => roles.includes(actividad));
+    },
+    [isAdmin, roles]
+  );
+
+  const rolLabel = isAdmin
+    ? "Administrador"
+    : roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+
   const value = {
     user,
     roles,
+    tipoUsuario,
+    isAdmin,
+    tieneAcceso,
+    rolLabel,
     loadingRoles,
     loading,
     error,

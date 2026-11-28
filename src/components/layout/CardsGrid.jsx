@@ -1,14 +1,18 @@
+import { useAuth } from "../../api/AuthContext";
 import "./CardsGrid.css";
 
-const CardsGrid = ({ cards, roles, onCardClick}) => {
+const CardsGrid = ({ cards, roles: rolesProp, onCardClick }) => {
+  const { roles: authRoles, isAdmin } = useAuth();
+  const roles = rolesProp ?? authRoles;
 
-  const filteredCards = cards.filter(
-    (card) =>
-      card &&
-      Array.isArray(card.roles) &&
-      card.roles.length > 0 &&
-      roles.some((rol) => card.roles.includes(rol))
-  );
+  const filteredCards = cards.filter((card) => {
+    if (!card || !Array.isArray(card.roles) || card.roles.length === 0) {
+      return false;
+    }
+    // El administrador (tipo_usuario === "admin") ve todos los módulos.
+    if (isAdmin) return true;
+    return roles.some((rol) => card.roles.includes(rol));
+  });
 
   if (filteredCards.length === 0) {
     return (

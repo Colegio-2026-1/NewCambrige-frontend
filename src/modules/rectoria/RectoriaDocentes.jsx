@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { allrolesuserRequest, allaniosacademicosRequest } from '../../api/endpoints';
+import { allaniosacademicosRequest } from '../../api/endpoints';
 import {descargarPdfDocentesBatchRequest,docentesRectoriaRequest,firmarDocenteRequest,descargarPdfDocenteRequest,imagenFirmaRequest,selloRequest} from "../../api/endpointsRectoria";
 import PazYSalvoModal from "./PazYSalvoModal";
 import {allsalonesbyperiodoRequest,} from '../../api/endpointsTesoreria';
@@ -20,12 +20,10 @@ const RectoriaDocentes = () => {
   const [docentes, setDocentes] = useState([]);
   const [periodos, setPeriodos] = useState([]);
   const rolespermitidos = ["admin", "rectoria"]
-  const { user, logout } = useAuth();
+  const { user, logout, roles, isAdmin, rolLabel, loadingRoles } = useAuth();
   const userName = user?.nombre || "Usuario";
-  const idUser = user?.id_usuario;
-  const [roles, setRoles] = useState([]);
-  const [cargandoRol, setCargandoRol] = useState(true);
-  const rol = roles[0] || "Rol Desconocido";
+  const cargandoRol = loadingRoles;
+  const rol = rolLabel;
   const [fila, setFila] = useState(null);
   const [modal, setModal] = useState(false);
   const [cargandoPeriodos, setCargandoPeriodos] = useState(true);
@@ -55,22 +53,6 @@ const RectoriaDocentes = () => {
   salones.forEach(s => {
     salonesMap[s.id_salon] = s;
   });
-  useEffect(() => {
-    const obtenerRoles = async () => {
-      if (!idUser) return;
-      try {
-        setCargandoRol(true);
-        const response = await allrolesuserRequest(idUser);
-        setRoles(response?.data || []);
-      } catch (error) {
-        console.error("Error al obtener el rol:", error);
-        setRoles([]);
-      } finally {
-        setCargandoRol(false);
-      }
-    };
-    obtenerRoles();
-  }, [idUser]);
 
 const cargarDocentes = async (id_periodo) => {
   try {
@@ -245,7 +227,7 @@ const verPazYSalvoDocente = async () => {
           menuItems={modulos.filter(modulo => {
             if (!modulo) return false;
             if (!modulo.roles || !Array.isArray(modulo.roles) || modulo.roles.length === 0) return true;
-            return roles.some(rol => modulo.roles.includes(rol));
+            return isAdmin || roles.some(rol => modulo.roles.includes(rol));
           })}
           
           user={{ nombre: userName, rol: rol }}
@@ -268,7 +250,7 @@ const verPazYSalvoDocente = async () => {
             Cargando Modulo Rectoria estudiantes...
           </div>
         ) : (
-          roles.some(rol => rolespermitidos.includes(rol)) ? (
+          (isAdmin || roles.some(rol => rolespermitidos.includes(rol))) ? (
             <div>
               <SearchBar
                 fields={[

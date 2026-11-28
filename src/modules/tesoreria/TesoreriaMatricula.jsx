@@ -40,10 +40,11 @@ const TesoreriaMatricula = () => {
   // =========================
   // Autenticación y roles globales
   // =========================
-  const { user, roles, loadingRoles, logout } = useAuth();
+  const { user, roles, loadingRoles, logout, isAdmin, rolLabel } = useAuth();
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = rolLabel;
   const rolespermitidos = ["admin", "tesoreria"];
+  const tieneAccesoTesoreria = isAdmin || roles.some(r => rolespermitidos.includes(r));
 
   // =========================
   // Carga de períodos
@@ -174,7 +175,7 @@ const TesoreriaMatricula = () => {
       menuItems={modulos.filter(modulo => {
         if (!modulo) return false;
         if (!modulo.roles || !Array.isArray(modulo.roles) || modulo.roles.length === 0) return true;
-        return roles.some(r => modulo.roles.includes(r));
+        return isAdmin || roles.some(r => modulo.roles.includes(r));
       })}
       selectedMenu={selectedMenu}
       user={{ nombre: userName, rol }}
@@ -187,7 +188,7 @@ const TesoreriaMatricula = () => {
     <ActionButtons
       filaSeleccionada={fila}
       botones={
-        roles.some(r => rolespermitidos.includes(r))
+        tieneAccesoTesoreria
           ? [
               {
                 label: "Validar Pago",
@@ -218,7 +219,7 @@ const TesoreriaMatricula = () => {
   }
 
   // Una vez cargados, verificar permisos
-  if (!roles.some(r => rolespermitidos.includes(r))) {
+  if (!tieneAccesoTesoreria) {
     return (
       <div>
         <Header title="SISTEMA DE PAZ Y SALVO - NEW CAMBRIDGE SCHOOL" />

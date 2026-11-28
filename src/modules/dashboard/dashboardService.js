@@ -3,40 +3,66 @@
  * Servicio del módulo Dashboard en New Cambridge School.
  * Consume los endpoints correspondientes de cada módulo del backend:
  * - Parametrización: /api/parametrizacion/anio-escolar (períodos académicos para todos los roles)
- * - Paz y Salvo: /api/paz-salvo/estudiantes-rectoria y /api/paz-salvo/periodos
  * - Estudiantes: /api/estudiantes/periodo/{id}
+ * - Paz y Salvo: /api/paz-salvo/estudiantes-rectoria
  * - Tesorería: /api/tesoreria/pagos-pendientes
  * - Secretaría: /api/secretaria/matriculas/pendientes y /api/secretaria/matriculas/periodo/{id}
  * - Banda: /api/banda/prestamos/activos y /api/banda/estadisticas
  * - Uniformes: /api/uniformes/prestamos/activos
  * - Salones: /api/salones/periodo/{id} y /api/salones/
  * - Usuarios: /api/usuarios/{id}/roles
+ *
+ * Importante: las funciones de datos NO convierten los 401/403 en arreglos
+ * vacíos. Si el usuario no tiene acceso, el error se propaga para que la
+ * página pueda distinguir "sin datos" de "sin permiso".
  */
 import axiosClient from "../../api/axiosClient";
+
+// ── HELPERS ─────────────────────────────────────────────────────────────────
+export const esSinAcceso = (err) => {
+  const status = err?.response?.status;
+  return status === 401 || status === 403;
+};
 
 // ── ROLES DEL USUARIO ────────────────────────────────────────────────────────
 export const getRolesUsuario = (idUsuario) =>
   axiosClient.get(`/api/usuarios/${idUsuario}/roles`);
 
 // ── PERÍODOS ACADÉMICOS ──────────────────────────────────────────────────────
-// Intenta primero /api/parametrizacion/anio-escolar (accesible para todos los roles),
-// y hace fallback a /api/paz-salvo/periodos (admin / rectoria).
-export const getPeriodos = async () => {
-  try {
-    const res = await axiosClient.get("/api/parametrizacion/anio-escolar");
-    return res;
-  } catch (err) {
-    // Fallback a paz-salvo si falla
-    return axiosClient.get("/api/paz-salvo/periodos");
-  }
-};
+// Endpoint abierto a cualquier usuario autenticado. Ya no se hace fallback a
+// /api/paz-salvo/periodos porque ese endpoint exige la actividad "rectoria".
+export const getPeriodos = () =>
+  axiosClient.get("/api/parametrizacion/anio-escolar");
 
 // ── ESTUDIANTES DEL PERÍODO ──────────────────────────────────────────────────
-// GET /api/estudiantes/periodo/{id_periodo}?limit=500
+// GET /api/estudiantes/periodo/{id_periodo}?skip=0&limit=500
+// El backend limita "limit" a 500, así que para conteos reales se pagina.
+const PAGE_SIZE = 500;
+const MAX_ESTUDIANTES = 20000;
+
 export const getEstudiantesPorPeriodo = (idPeriodo, params = {}) =>
   axiosClient.get(`/api/estudiantes/periodo/${idPeriodo}`, {
-    params: { limit: 500, ...params },
+    params: { limit: PAGE_SIZE, ...params },
   });
+
+export const getTodosLosEstudiantesPorPeriodo = async (idPeriodo) => {
+  let skip = 0;
+  const data = [];
+
+  while (skip < MAX_ESTUDIANTES) {
+    const res = await getEstudiantesPorPeriodo(idPeriodo, {
+      skip,
+      limit: PAGE_SIZE,
+    });
+    const page = res.data ?? [];
+    data.push(...page);
+
+    if (page.length < PAGE_SIZE) break;
+    skip += PAGE_SIZE;
+  }
+
+  return { data };
+};
 
 // ── ESTADO DE PAZ Y SALVO ────────────────────────────────────────────────────
 // Backend tiene GET /api/paz-salvo/estudiantes-rectoria?periodo_id={id}
@@ -46,35 +72,33 @@ export const getPazSalvoEstado = (idPeriodo) =>
     params: idPeriodo ? { periodo_id: idPeriodo } : {},
   });
 
-// Alias compatible para pendientes de paz y salvo
+// Alias compatible para pendientes de paz y salvo.
+// Si el endpoint responde 403/401, el error se propaga (no se devuelve vacío).
 export const getPendientesPazSalvo = async (idPeriodo) => {
-  try {
-    const res = await getPazSalvoEstado(idPeriodo);
-    // Filtrar los estudiantes con firmas pendientes
-    const list = res.data ?? [];
-    const pendientes = list.filter((e) => !e.todas_firmadas && e.semaforo !== "VERDE");
-    return { ...res, data: pendientes, total: list.length, alDia: list.length - pendientes.length };
-  } catch (err) {
-    // Si no tiene permiso de rectoría/admin, devolver array vacío
-    return { data: [], total: 0, alDia: 0 };
-  }
+  const res = await getPazSalvoEstado(idPeriodo);
+  const list = res.data ?? [];
+  const pendientes = list.filter((e) => !e.todas_firmadas && e.semaforo !== "VERDE");
+
+  return {
+    ...res,
+    data: pendientes,
+    total: list.length,
+    alDia: list.length - pendientes.length,
+  };
 };
 
 // ── PAGOS PENDIENTES / TESORERÍA ─────────────────────────────────────────────
 // GET /api/tesoreria/pagos-pendientes?periodo_id=X (roles: admin, tesoreria)
 // Fallback a /api/secretaria/matriculas/pendientes (roles: admin, secretaria)
+// solo si el backend niega el acceso al endpoint principal.
 export const getPagosPendientes = async (idPeriodo) => {
   try {
     return await axiosClient.get("/api/tesoreria/pagos-pendientes", {
       params: idPeriodo ? { periodo_id: idPeriodo } : {},
     });
   } catch (err) {
-    // Si falla por permisos u otro, intentar con secretaría
-    try {
-      return await axiosClient.get("/api/secretaria/matriculas/pendientes");
-    } catch {
-      return { data: [] };
-    }
+    if (!esSinAcceso(err)) throw err;
+    return axiosClient.get("/api/secretaria/matriculas/pendientes");
   }
 };
 
@@ -98,19 +122,9 @@ export const getPrestamosActivosUniformes = () =>
 export const getPrestamosUniformesActivos = getPrestamosActivosUniformes;
 
 // ── SALONES POR PERÍODO ──────────────────────────────────────────────────────
-// GET /api/salones/periodo/{id_periodo} (roles: admin, titular)
-// Fallback a /api/parametrizacion/salones/periodo/{id_periodo} o /api/salones/
-export const getSalonesPorPeriodo = async (idPeriodo) => {
-  try {
-    return await axiosClient.get(`/api/salones/periodo/${idPeriodo}`);
-  } catch (err) {
-    try {
-      return await axiosClient.get(`/api/parametrizacion/salones/periodo/${idPeriodo}`);
-    } catch {
-      return axiosClient.get("/api/salones/");
-    }
-  }
-};
+// GET /api/salones/periodo/{id_periodo} (abierto a usuarios autenticados)
+export const getSalonesPorPeriodo = (idPeriodo) =>
+  axiosClient.get(`/api/salones/periodo/${idPeriodo}`);
 
 export const getSalones = () =>
   axiosClient.get("/api/salones/");

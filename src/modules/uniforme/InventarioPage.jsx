@@ -79,12 +79,12 @@ const COLUMNS = [
 ];
 
 export default function InventarioPage() {
-  const { user, roles, loadingRoles } = useAuth();
+  const { user, roles, loadingRoles, isAdmin, rolLabel } = useAuth();
   const navigate = useNavigate();
 
-  const rolesPermitidos = ["admin", "titular", "uniformes"];
+  const rolesPermitidos = ["uniformes"];
 
-  const tieneAccesoModulo = roles.some(
+  const tieneAccesoModulo = isAdmin || roles.some(
     rol => rolesPermitidos.includes(rol)
   );
 
@@ -128,7 +128,7 @@ export default function InventarioPage() {
     codigo: "", prenda: "", tipo: ""
   });
 
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = rolLabel;
 
   // ── Formularios ──────────────────────────────────────────────────────────────
   const [formAgregar, setFormAgregar] = useState({
@@ -349,18 +349,19 @@ export default function InventarioPage() {
       label: "Asignación Uniformes",
       icon: <Icon path={mdiTshirtCrew} size={1} />,
       path: "/uniformes/asignaciones",
-      roles: ["admin", "titular", "uniformes"]
+      roles: ["uniformes"]
     },
     {
       label: "Inventario Uniformes",
       icon: <Icon path={mdiHanger} size={1} />,
       path: "/uniformes/inventario",
-      roles: ["admin", "titular", "uniformes"]
+      roles: ["uniformes"]
     }
   ];
 
   const sidebarMenuItems = modulos.filter(modulo =>
     !modulo.roles ||
+    isAdmin ||
     roles.some(rol => modulo.roles.includes(rol))
   );
 

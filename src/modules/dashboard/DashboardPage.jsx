@@ -1,9 +1,9 @@
 /**
  * DashboardPage — New Cambridge School.
  * Layout responsivo profesional: auto-fit grid por rol.
- * Los roles se obtienen desde el backend con getRolesUsuario(id_usuario) o desde AuthContext.
+ * Los roles (actividades) y el tipo de usuario vienen desde AuthContext.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Home, LayoutDashboard } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -16,14 +16,14 @@ import Sidebar      from "../../components/layout/Sidebar";
 import { useAuth }  from "../../api/AuthContext";
 
 import {
-  getRolesUsuario,
   getPeriodos,
-  getEstudiantesPorPeriodo,
+  getTodosLosEstudiantesPorPeriodo,
   getPendientesPazSalvo,
   getPagosPendientes,
   getPrestamosActivosBanda,
   getPrestamosActivosUniformes,
   getSalonesPorPeriodo,
+  esSinAcceso,
 } from "./dashboardService";
 
 import "./DashboardPage.css";
@@ -39,7 +39,7 @@ const BAR_COLORS   = [C_RED, C_BLUE, C_GREEN, C_WARN];
 // ── Permisos por rol ───────────────────────────────────────────────
 const PERMISOS = {
   admin:      { kpiEstudiantes: true,  kpiPaz: true,  kpiPendientes: true,  kpiPagos: true,  grafPaz: true,  grafPrestamos: true,  grafSalones: true,  grafPagos: true  },
-  secretaria: { kpiEstudiantes: true,  kpiPaz: true,  kpiPendientes: true,  kpiPagos: false, grafPaz: true,  grafPrestamos: false, grafSalones: true,  grafPagos: false },
+  secretaria: { kpiEstudiantes: true,  kpiPaz: false, kpiPendientes: false, kpiPagos: false, grafPaz: false, grafPrestamos: false, grafSalones: true,  grafPagos: false },
   rectoria:   { kpiEstudiantes: true,  kpiPaz: true,  kpiPendientes: true,  kpiPagos: false, grafPaz: true,  grafPrestamos: false, grafSalones: false, grafPagos: false },
   tesoreria:  { kpiEstudiantes: false, kpiPaz: false, kpiPendientes: false, kpiPagos: true,  grafPaz: false, grafPrestamos: false, grafSalones: true,  grafPagos: true  },
   banda:      { kpiEstudiantes: false, kpiPaz: false, kpiPendientes: false, kpiPagos: false, grafPaz: false, grafPrestamos: true,  grafSalones: false, grafPagos: false },
@@ -47,9 +47,10 @@ const PERMISOS = {
   titular:    { kpiEstudiantes: true,  kpiPaz: false, kpiPendientes: false, kpiPagos: false, grafPaz: false, grafPrestamos: false, grafSalones: true,  grafPagos: false },
 };
 
-// Combina permisos de TODOS los roles (OR lógico)
-const getPermisos = (roles = []) => {
-  if (roles.length === 0) return PERMISOS.admin;
+// Combina permisos de TODAS las actividades (OR lógico).
+// El admin (tipo_usuario === "admin") siempre obtiene el set completo.
+const getPermisos = (roles = [], isAdmin = false) => {
+  if (isAdmin) return PERMISOS.admin;
   const base = {
     kpiEstudiantes: false, kpiPaz: false, kpiPendientes: false, kpiPagos: false,
     grafPaz: false, grafPrestamos: false, grafSalones: false, grafPagos: false,
@@ -64,17 +65,32 @@ const getPermisos = (roles = []) => {
   return base;
 };
 
+// Módulos de préstamos que el usuario realmente puede consultar.
+// El backend permite Banda a "banda"/"secretaria" y Uniformes a "uniformes".
+const PRESTAMOS_POR_ACTIVIDAD = {
+  banda:      ["banda"],
+  secretaria: ["banda"],
+  uniformes:  ["uniformes"],
+};
+
+const getPrestamosDisponibles = (roles = [], isAdmin = false) => {
+  if (isAdmin) return ["banda", "uniformes"];
+  const modulos = new Set();
+  for (const rol of roles) {
+    (PRESTAMOS_POR_ACTIVIDAD[rol] ?? []).forEach((m) => modulos.add(m));
+  }
+  return [...modulos];
+};
+
 /**
- * Determina la clase de densidad visual según cuántos módulos tiene el rol.
- * full   → admin / secretaria / rectoria (3+ gráficas)
- * mid    → tesoreria / titular           (2 gráficas)
- * single → banda / uniformes             (1 gráfica)
+ * Determina la clase de densidad visual según cuántas gráficas se muestran.
+ * full   → 3 o más gráficas
+ * mid    → 2 gráficas
+ * single → 1 gráfica
  */
-const getDensity = (can) => {
-  const grafCount = [can.grafPaz, can.grafPrestamos, can.grafSalones, can.grafPagos]
-    .filter(Boolean).length;
-  if (grafCount >= 3) return "dash-density-full";
-  if (grafCount === 2) return "dash-density-mid";
+const getDensity = (grafCards) => {
+  if (grafCards >= 3) return "dash-density-full";
+  if (grafCards === 2) return "dash-density-mid";
   return "dash-density-single";
 };
 
@@ -122,7 +138,7 @@ const ChartSwitch = ({ options, value, onChange }) => (
 
 // ── Componente principal ─────────────────────────────────────────
 export default function DashboardPage() {
-  const { user, roles: authRoles, loadingRoles, logout } = useAuth();
+  const { user, roles: authRoles, loadingRoles, logout, isAdmin } = useAuth();
 
   const menuItems = [
     { label: "Inicio",    path: "/home",      icon: <Home size={18} /> },
@@ -130,14 +146,16 @@ export default function DashboardPage() {
   ];
 
   // ── Estado ─────────────────────────────────────────────────────
-  const [roles,            setRoles]            = useState(authRoles || []);
-  const [rolesLoaded,      setRolesLoaded]      = useState(!loadingRoles && (authRoles?.length > 0));
   const [selectedMenu,     setSelectedMenu]     = useState("Dashboard");
   const [periodos,         setPeriodos]         = useState([]);
   const [periodoId,        setPeriodoId]        = useState("");
   const [periodosLoaded,   setPeriodosLoaded]   = useState(false);
   const [loading,          setLoading]          = useState(false);
   const [error,            setError]            = useState(null);
+
+  // Errores por sección: distinguen "sin datos" de "sin permiso".
+  const [pazError,         setPazError]         = useState(null);
+  const [pagosError,       setPagosError]       = useState(null);
 
   // KPIs
   const [totalEstudiantes, setTotalEstudiantes] = useState(null);
@@ -152,32 +170,27 @@ export default function DashboardPage() {
   const [pagosData,        setPagosData]        = useState([]);
   const [pazChart,         setPazChart]         = useState("donut");
 
-  // ── PASO 1: Obtener roles reales del backend al montar ──────────────
-  useEffect(() => {
-    if (authRoles && authRoles.length > 0) {
-      setRoles(authRoles);
-      setRolesLoaded(true);
-      return;
-    }
+  // ── PASO 1: Actividades reales desde AuthContext ─────────────────────
+  const roles = useMemo(() => authRoles || [], [authRoles]);
+  const rolesLoaded = !loadingRoles;
 
-    if (!user?.id_usuario) {
-      if (!loadingRoles) setRolesLoaded(true);
-      return;
-    }
+  const can = useMemo(() => getPermisos(roles, isAdmin), [roles, isAdmin]);
 
-    getRolesUsuario(user.id_usuario)
-      .then((res) => {
-        setRoles(res.data ?? []);
-      })
-      .catch(() => {
-        // En caso de restricción en endpoint de roles, usar los de auth si existen
-        setRoles(authRoles ?? []);
-      })
-      .finally(() => setRolesLoaded(true));
-  }, [user?.id_usuario, authRoles, loadingRoles]);
+  // Solo se consultan los módulos de préstamos a los que el usuario tiene acceso.
+  const prestamosDisponibles = useMemo(
+    () => getPrestamosDisponibles(roles, isAdmin),
+    [roles, isAdmin]
+  );
+  const muestraPrestamos = can.grafPrestamos && prestamosDisponibles.length > 0;
 
-  const can     = getPermisos(roles);
-  const density = getDensity(can);
+  const grafCards = [
+    can.grafPaz,
+    muestraPrestamos,
+    can.grafSalones,
+    can.grafPagos,
+  ].filter(Boolean).length;
+
+  const density = getDensity(grafCards);
 
   // ── PASO 2: Cargar períodos cuando roles estén listos ────────────
   useEffect(() => {
@@ -185,100 +198,127 @@ export default function DashboardPage() {
     getPeriodos()
       .then((res) => {
         const data = res.data ?? [];
-        setPeriodos(data);
-        // DSH-11: no preseleccionar ningún período, mostrar "Seleccionar" por defecto
-        setPeriodoId("");
+        // Un usuario normal no puede consultar períodos inactivos en Paz y Salvo.
+        const visibles = isAdmin ? data : data.filter((p) => p.activo);
+        setPeriodos(visibles);
+
+        // Preseleccionar el período activo (o el primero disponible).
+        const activo = visibles.find((p) => p.activo) ?? visibles[0];
+        setPeriodoId(activo ? String(activo.id_periodo) : "");
       })
       .catch((err) => {
         console.error("Error al cargar períodos:", err);
-        setError("No se pudieron cargar los períodos.");
+        setError(
+          esSinAcceso(err)
+            ? "No tienes acceso a los períodos académicos."
+            : "No se pudieron cargar los períodos."
+        );
       })
       .finally(() => setPeriodosLoaded(true));
-  }, [rolesLoaded]);
+  }, [rolesLoaded, isAdmin]);
 
   // ── PASO 3: Cargar datos según rol + período ────────────────────
   useEffect(() => {
     if (!periodoId || !rolesLoaded) return;
     const id = Number(periodoId);
-    setLoading(true);
-    setError(null);
+    let cancelado = false;
 
     const loadDashboardData = async () => {
       let estudiantesList = [];
 
+      setLoading(true);
+      setError(null);
+      setPazError(null);
+      setPagosError(null);
+
       try {
-        // 1. Estudiantes del período
+        // 1. Estudiantes del período (paginado para no truncar conteos)
         if (can.kpiEstudiantes || can.grafSalones || can.kpiPaz || can.kpiPendientes || can.grafPaz) {
           try {
-            const rEst = await getEstudiantesPorPeriodo(id);
+            const rEst = await getTodosLosEstudiantesPorPeriodo(id);
             estudiantesList = rEst.data ?? [];
-            setTotalEstudiantes(estudiantesList.length);
+            if (!cancelado) setTotalEstudiantes(estudiantesList.length);
           } catch (err) {
             console.error("Error al cargar estudiantes del período:", err);
+            if (!cancelado) setTotalEstudiantes(null);
           }
         }
 
-        // 2. Estado de Paz y Salvo
+        // 2. Estado de Paz y Salvo (un solo cálculo, sin inventar "al día")
         if (can.kpiPendientes || can.kpiPaz || can.grafPaz) {
           try {
             const pzRes = await getPendientesPazSalvo(id);
             const pendientesList = pzRes.data ?? [];
-            const totalPendientesCount = pendientesList.length;
+            const totalPaz = pzRes.total ?? pendientesList.length;
+            const pendCount = pendientesList.length;
+            const alDiaCount = Math.max(0, totalPaz - pendCount);
 
-            let alDiaCount = 0;
-            let pendCount = totalPendientesCount;
-
-            if (pzRes.total && pzRes.total > 0) {
-              alDiaCount = pzRes.alDia ?? 0;
-              pendCount = pzRes.total - alDiaCount;
-            } else if (estudiantesList.length > 0) {
-              alDiaCount = Math.max(0, estudiantesList.length - totalPendientesCount);
-              pendCount = totalPendientesCount;
+            if (!cancelado) {
+              setTotalPendientes(pendCount);
+              setTotalPazOk(alDiaCount);
+              setPazData([
+                { name: "Al día",    value: alDiaCount },
+                { name: "Pendiente", value: pendCount },
+              ]);
             }
-
-            setTotalPendientes(pendCount);
-            setTotalPazOk(alDiaCount);
-            setPazData([
-              { name: "Al día",    value: alDiaCount },
-              { name: "Pendiente", value: pendCount },
-            ]);
           } catch (err) {
             console.error("Error al cargar paz y salvo:", err);
+            if (!cancelado) {
+              setTotalPendientes(null);
+              setTotalPazOk(null);
+              setPazData([]);
+              setPazError(
+                esSinAcceso(err)
+                  ? "No tienes acceso a Paz y Salvo en este período."
+                  : "No se pudo cargar Paz y Salvo."
+              );
+            }
           }
         }
 
-        // 3. Matrículas / Pagos Pendientes (Tesorería)
+        // 3. Pagos pendientes de Tesorería
         if (can.kpiPagos || can.grafPagos) {
           try {
             const pRes = await getPagosPendientes(id);
             const pagos = pRes.data ?? [];
-            setTotalPagos(pagos.length);
-            setPagosData(pagos.slice(0, 5));
+            if (!cancelado) {
+              setTotalPagos(pagos.length);
+              setPagosData(pagos.slice(0, 5));
+            }
           } catch (err) {
             console.error("Error al cargar pagos pendientes:", err);
+            if (!cancelado) {
+              setTotalPagos(null);
+              setPagosData([]);
+              setPagosError(
+                esSinAcceso(err)
+                  ? "No tienes acceso a los pagos pendientes."
+                  : "No se pudieron cargar los pagos pendientes."
+              );
+            }
           }
         }
 
-        // 4. Préstamos Activos (Banda y Uniformes)
-        if (can.grafPrestamos) {
-          try {
-            const [bandaRes, uniformesRes] = await Promise.allSettled([
-              getPrestamosActivosBanda(),
-              getPrestamosActivosUniformes(),
-            ]);
+        // 4. Préstamos activos: solo los módulos a los que tiene acceso
+        if (muestraPrestamos) {
+          const peticiones = prestamosDisponibles.map((modulo) =>
+            modulo === "banda"
+              ? getPrestamosActivosBanda()
+              : getPrestamosActivosUniformes()
+          );
+          const resultados = await Promise.allSettled(peticiones);
 
-            setPrestData([
-              {
-                modulo: "Banda",
-                activos: bandaRes.status === "fulfilled" ? (bandaRes.value.data?.length ?? 0) : 0,
-              },
-              {
-                modulo: "Uniformes",
-                activos: uniformesRes.status === "fulfilled" ? (uniformesRes.value.data?.length ?? 0) : 0,
-              },
-            ]);
-          } catch (err) {
-            console.error("Error al cargar préstamos activos:", err);
+          if (!cancelado) {
+            const filas = [];
+            prestamosDisponibles.forEach((modulo, i) => {
+              const r = resultados[i];
+              if (r.status !== "fulfilled") return;
+              filas.push({
+                modulo: modulo === "banda" ? "Banda" : "Uniformes",
+                activos: r.value.data?.length ?? 0,
+              });
+            });
+            setPrestData(filas);
           }
         }
 
@@ -296,38 +336,32 @@ export default function DashboardPage() {
               }
             });
 
-            setSalonesData(
-              salones
-                .map((s) => ({
-                  nombre:      s.nombre ?? `${s.grado}°${s.grupo}`,
-                  estudiantes: countBySalon[s.id_salon] ?? s.num_estudiantes ?? 0,
-                }))
-                .sort((a, b) => b.estudiantes - a.estudiantes)
-                .slice(0, 10)
-            );
+            if (!cancelado) {
+              setSalonesData(
+                salones
+                  .map((s) => ({
+                    nombre:      s.nombre ?? `${s.grado}°${s.grupo}`,
+                    estudiantes: countBySalon[s.id_salon] ?? s.num_estudiantes ?? 0,
+                  }))
+                  .sort((a, b) => b.estudiantes - a.estudiantes)
+                  .slice(0, 10)
+              );
+            }
           } catch (err) {
             console.error("Error al cargar salones:", err);
+            if (!cancelado) setSalonesData([]);
           }
         }
       } finally {
-        setLoading(false);
+        if (!cancelado) setLoading(false);
       }
     };
 
     loadDashboardData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periodoId, rolesLoaded]);
+    return () => { cancelado = true; };
+  }, [periodoId, rolesLoaded, can, muestraPrestamos, prestamosDisponibles]);
 
   // ── Helpers de render ────────────────────────────────────────
-
-  // Cuenta cuántas gráficas se van a mostrar para elegir la clase de grilla
-  const grafCards = [
-    can.grafPaz,
-    can.grafPrestamos,
-    can.grafSalones,
-    can.grafPagos,
-  ].filter(Boolean).length;
-
   const gridClass = grafCards === 1 ? "dash-grid-single" : "dash-grid";
 
   // ── Spinner mientras cargan roles ────────────────────────────
@@ -356,7 +390,7 @@ export default function DashboardPage() {
             user={{
               ...user,
               nombre: user?.nombre || "Usuario",
-              rol: roles[0] || user?.rol || "Rol Desconocido",
+              rol: isAdmin ? "Administrador" : roles[0] || user?.rol || "Rol Desconocido",
             }}
             logout={logout}
           />
@@ -408,7 +442,7 @@ export default function DashboardPage() {
               <KpiCard title="PAZ Y SALVO INCOMPLETO" value={totalPendientes}  sub="Con pendientes"         color={C_RED}   loading={loading} />
             )}
             {can.kpiPagos && (
-              <KpiCard title="Matrículas Pendientes" value={totalPagos}       sub="Por período"             color={C_WARN}  loading={loading} />
+              <KpiCard title="Pagos Pendientes" value={totalPagos} sub="Firmas de Tesorería" color={C_WARN} loading={loading} />
             )}
           </div>
 
@@ -431,7 +465,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="dash-card-inner">
                     {pazData.length === 0 && !loading
-                      ? <p className="dash-empty">{periodoId ? "Sin datos para este período" : "Seleccione un período para ver las estadísticas"}</p>
+                      ? <p className="dash-empty">{pazError ?? (periodoId ? "Sin datos para este período" : "Seleccione un período para ver las estadísticas")}</p>
                       : pazChart === "donut" ? (
                           <ResponsiveContainer width="100%" height={240}>
                             <PieChart>
@@ -461,11 +495,15 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {can.grafPrestamos && (
+              {muestraPrestamos && (
                 <div className="dash-card">
                   <div className="dash-card-header">
                     <h3 className="dash-card-title">Préstamos Activos</h3>
-                    <span className="dash-card-sub">Banda <strong>VS</strong> Uniformes</span>
+                    <span className="dash-card-sub">
+                      {prestamosDisponibles
+                        .map((m) => (m === "banda" ? "Banda" : "Uniformes"))
+                        .join(" · ")}
+                    </span>
                   </div>
                   <div className="dash-card-inner">
                     {prestData.length === 0 && !loading
@@ -516,12 +554,12 @@ export default function DashboardPage() {
               {can.grafPagos && (
                 <div className="dash-card">
                   <div className="dash-card-header">
-                    <h3 className="dash-card-title">Matrículas Pendientes</h3>
-                    <span className="dash-card-sub">Período actual · Top 5</span>
+                    <h3 className="dash-card-title">Pagos Pendientes</h3>
+                    <span className="dash-card-sub">Firmas de Tesorería · Top 5</span>
                   </div>
                   <div className="dash-card-inner">
                     {pagosData.length === 0 && !loading
-                      ? <p className="dash-empty">{periodoId ? "Sin matrículas pendientes" : "Seleccione un período para ver las matrículas pendientes"}</p>
+                      ? <p className="dash-empty">{pagosError ?? (periodoId ? "Sin pagos pendientes" : "Seleccione un período para ver los pagos pendientes")}</p>
                       : (
                         <ul className="dash-pagos-list">
                           {pagosData.map((m, i) => (

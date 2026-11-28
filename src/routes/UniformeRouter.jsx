@@ -6,8 +6,8 @@ import InventarioPage from "../modules/uniforme/InventarioPage";
 
 const UniformesRoutes = () => [
   <Route key="uniformes" path="/uniformes" element={<Navigate to="/uniformes/asignaciones" replace />} />,
-  <Route key="uniformes-inventario" path="/uniformes/inventario" element={<ProtectedRoute><InventarioPage /></ProtectedRoute>} />,
-  <Route key="uniformes-asignaciones" path="/uniformes/asignaciones" element={<ProtectedRoute><AsignacionesPage /></ProtectedRoute>} />,
+  <Route key="uniformes-inventario" path="/uniformes/inventario" element={<ProtectedRoute allowedRoles={["uniformes"]}><InventarioPage /></ProtectedRoute>} />,
+  <Route key="uniformes-asignaciones" path="/uniformes/asignaciones" element={<ProtectedRoute allowedRoles={["uniformes"]}><AsignacionesPage /></ProtectedRoute>} />,
 ];
 
 export default UniformesRoutes;

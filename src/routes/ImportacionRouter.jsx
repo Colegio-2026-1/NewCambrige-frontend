@@ -6,9 +6,9 @@ import ImportacionMasivaPage from '../modules/importacion/ImportacionMasivaPage'
 import ImportacionIndividualPage from '../modules/importacion/ImportacionIndividualPage';
 
 const ImportacionRouter = () => [
-  <Route key="importacion" path="/importacion" element={<ProtectedRoute allowedRoles={['admin']}><ImportacionPage /></ProtectedRoute>} />,
-  <Route key="importacion-robot" path="/importacion/:tipo" element={<ProtectedRoute allowedRoles={['admin']}><ImportacionRobotPage /></ProtectedRoute>} />,
-  <Route key="importacion-masiva" path="/importacion/masiva/:tipo" element={<ProtectedRoute allowedRoles={['admin']}><ImportacionMasivaPage /></ProtectedRoute>} />,
-  <Route key="importacion-individual" path="/importacion/individual/:tipo" element={<ProtectedRoute allowedRoles={['admin']}><ImportacionIndividualPage /></ProtectedRoute>} />
+  <Route key="importacion" path="/importacion" element={<ProtectedRoute soloAdmin><ImportacionPage /></ProtectedRoute>} />,
+  <Route key="importacion-robot" path="/importacion/:tipo" element={<ProtectedRoute soloAdmin><ImportacionRobotPage /></ProtectedRoute>} />,
+  <Route key="importacion-masiva" path="/importacion/masiva/:tipo" element={<ProtectedRoute soloAdmin><ImportacionMasivaPage /></ProtectedRoute>} />,
+  <Route key="importacion-individual" path="/importacion/individual/:tipo" element={<ProtectedRoute soloAdmin><ImportacionIndividualPage /></ProtectedRoute>} />
 ];
 export default ImportacionRouter;

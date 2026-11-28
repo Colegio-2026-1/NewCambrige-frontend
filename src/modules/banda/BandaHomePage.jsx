@@ -25,7 +25,7 @@ const BandaHomePage = () => {
  ];
 
 const primerRol = roles?.[0];
-  const rolTexto = typeof primerRol === 'object' ? primerRol.nombre : (primerRol || "Banda");
+  const rolTexto = user?.tipo_usuario === "admin" ? "Administrador" : (typeof primerRol === 'object' ? primerRol.nombre : (primerRol || "Banda"));
   
   return (
     <div className="dashboard-container banda-custom-sidebar">

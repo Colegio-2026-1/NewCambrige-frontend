@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { allrolesuserRequest, allaniosacademicosRequest } from '../../api/endpoints';
+import { allaniosacademicosRequest } from '../../api/endpoints';
 import {estudiantesRectoriaRequest,estudianteFirmasRequest,firmarRectoriaEstudianteRequest,descargarPdfEstudianteRequest,descargarPdfEstudiantesBatchRequest,imagenFirmaRequest,selloRequest} from "../../api/endpointsRectoria";
 import { Home } from "lucide-react";
 import { useAuth } from "../../api/AuthContext";
@@ -21,12 +21,10 @@ const RectoriaEstudiantes = () => {
   const [estudiantesFiltrados, setEstudiantesFiltrados] = useState([]);
   const [periodos, setPeriodos] = useState([]);
   const rolespermitidos = ["admin", "rectoria"]
-  const { user, logout } = useAuth();
+  const { user, logout, roles, isAdmin, rolLabel, loadingRoles } = useAuth();
   const userName = user?.nombre || "Usuario";
-  const idUser = user?.id_usuario;
-  const [roles, setRoles] = useState([]);
-  const [cargandoRol, setCargandoRol] = useState(true);
-  const rol = roles[0] || "Rol Desconocido";
+  const cargandoRol = loadingRoles;
+  const rol = rolLabel;
   const [fila, setFila] = useState(null);
   const [modal, setModal] = useState(false);
   const [cargandoPeriodos, setCargandoPeriodos] = useState(true);
@@ -53,23 +51,6 @@ const RectoriaEstudiantes = () => {
   });
 
 
-  useEffect(() => {
-    const obtenerRoles = async () => {
-      if (!idUser) return;
-      try {
-        setCargandoRol(true);
-        const response = await allrolesuserRequest(idUser);
-        setRoles(response?.data || []);
-      } catch (error) {
-        console.error("Error al obtener el rol:", error);
-        setRoles([]);
-      } finally {
-        setCargandoRol(false);
-      }
-    };
-    obtenerRoles();
-  }, [idUser]);
-  
   const abrirModalValidacion = (estudiante) => {
   setEstudianteSeleccionado(estudiante);
   setModalValidar(true);
@@ -261,7 +242,7 @@ const verPazYSalvo = async () => {
           menuItems={modulos.filter(modulo => {
             if (!modulo) return false;
             if (!modulo.roles || !Array.isArray(modulo.roles) || modulo.roles.length === 0) return true;
-            return roles.some(rol => modulo.roles.includes(rol));
+            return isAdmin || roles.some(rol => modulo.roles.includes(rol));
             
           })}
           
@@ -283,10 +264,10 @@ const verPazYSalvo = async () => {
       >
         {cargandoRol || cargandoPeriodos ? (
           <div className="status-message status-message--loading">
-            Cargando Modulo Rectoria estudiantes...
+            
           </div>
         ) : (
-          roles.some(rol => rolespermitidos.includes(rol)) ? (
+          (isAdmin || roles.some(rol => rolespermitidos.includes(rol))) ? (
             <div>
               <SearchBar
                 fields={[

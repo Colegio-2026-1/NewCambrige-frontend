@@ -45,7 +45,7 @@ export default function BibliotecaPage() {
   const [formValues, setFormValues]       = useState({});
   const [modalEliminar, setModalEliminar] = useState(false);
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = user?.tipo_usuario === "admin" ? "Administrador" : roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
 
   const [prestamoIdActivo, setPrestamoIdActivo] = useState(null);
 

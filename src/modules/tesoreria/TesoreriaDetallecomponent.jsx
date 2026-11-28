@@ -48,10 +48,11 @@ const TesoreriaDetalleComponent = ({ tiporecibed, modulosRecibed, selectedMenu }
   // =========================
   // Autenticación y roles globales
   // =========================
-  const { user, roles, loadingRoles, logout } = useAuth();
+  const { user, roles, loadingRoles, logout, isAdmin, rolLabel } = useAuth();
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = rolLabel;
   const rolespermitidos = ["admin", "tesoreria"];
+  const tieneAccesoTesoreria = isAdmin || roles.some(r => rolespermitidos.includes(r));
 
   // =========================
   // Mapeos para acceso rápido
@@ -206,7 +207,7 @@ const TesoreriaDetalleComponent = ({ tiporecibed, modulosRecibed, selectedMenu }
     const salonEstudiante = salonesMap[fila.id_salon];
     if (!salonEstudiante || salonEstudiante.id_periodo !== idPeriodoFiltro) return true;
     const periodoActivo = periodoMapname[filtros.Periodo]?.activo;
-    const esAdmin = roles.includes("admin");
+    const esAdmin = isAdmin;
     if (!periodoActivo && !esAdmin) return true;
     const mesActual = mesesSeleccionados[fila.id_estudiante]?.toLowerCase();
     const yaPagado = detalles.some(d =>
@@ -279,7 +280,7 @@ const TesoreriaDetalleComponent = ({ tiporecibed, modulosRecibed, selectedMenu }
       menuItems={modulos.filter(modulo => {
         if (!modulo) return false;
         if (!modulo.roles || !Array.isArray(modulo.roles) || modulo.roles.length === 0) return true;
-        return roles.some(r => modulo.roles.includes(r));
+        return isAdmin || roles.some(r => modulo.roles.includes(r));
       })}
       user={{ nombre: userName, rol }}
       selectedMenu={selectedModule}
@@ -292,7 +293,7 @@ const TesoreriaDetalleComponent = ({ tiporecibed, modulosRecibed, selectedMenu }
     <ActionButtons
       filaSeleccionada={fila}
       botones={
-        roles.some(r => rolespermitidos.includes(r)) && tipoMap[tiporecibed]
+        tieneAccesoTesoreria && tipoMap[tiporecibed]
           ? [
               {
                 label: "Validar Pago",
@@ -340,7 +341,7 @@ const TesoreriaDetalleComponent = ({ tiporecibed, modulosRecibed, selectedMenu }
     );
   }
 
-  if (!roles.some(r => rolespermitidos.includes(r))) {
+  if (!tieneAccesoTesoreria) {
     return (
       <div>
         <Header title="SISTEMA DE PAZ Y SALVO - NEW CAMBRIDGE SCHOOL" />

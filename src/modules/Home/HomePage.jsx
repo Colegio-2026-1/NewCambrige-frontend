@@ -23,12 +23,12 @@ import { useNavigate } from 'react-router-dom';
 
 
 const HomePage = () => {
-  const { user, roles, loadingRoles, logout } = useAuth();
+  const { user, roles, loadingRoles, logout, rolLabel } = useAuth();
   const [selectedMenu, setSelectedMenu] = useState("Inicio");
   const navigate = useNavigate();
 
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || "Rol Desconocido";
+  const rol = rolLabel;
 
   const menuItems = [
     { label: "Inicio", icon: <Icon path={mdiHome} /> },

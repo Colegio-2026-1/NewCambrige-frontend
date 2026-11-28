@@ -9,17 +9,17 @@ const BandaRouter = () => [
    <Route 
     key="banda-home" 
     path="/banda" 
-    element={<ProtectedRoute allowedRoles={["admin", "banda"]}><BandaHomePage /></ProtectedRoute>} 
+    element={<ProtectedRoute allowedRoles={["banda"]}><BandaHomePage /></ProtectedRoute>} 
   />,
   <Route 
     key="banda-inv"  
     path="/banda/inventario" 
-    element={<ProtectedRoute allowedRoles={["admin", "banda"]}><InventarioPage /></ProtectedRoute>} 
+    element={<ProtectedRoute allowedRoles={["banda"]}><InventarioPage /></ProtectedRoute>} 
   />,
   <Route 
     key="banda-pre"  
     path="/banda/prestamos" 
-    element={<ProtectedRoute allowedRoles={["admin", "banda"]}><PrestamosPage /></ProtectedRoute>} 
+    element={<ProtectedRoute allowedRoles={["banda"]}><PrestamosPage /></ProtectedRoute>} 
   />,
 ];
 

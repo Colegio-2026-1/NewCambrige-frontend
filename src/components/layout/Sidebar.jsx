@@ -8,7 +8,6 @@ import "./Sidebar.css";
 export default function Sidebar({
   menuItems = [], // ahora cada elemento: { label: string, icon?: ReactNode }
   selectedMenu,
-  setSelectedMenu,
   user: propUser,
   onBeforeNavigate,
 }) {
@@ -16,8 +15,11 @@ export default function Sidebar({
   
 
   const navigate = useNavigate();
-  const { user: authUser, logout } = useAuth();
+  const { user: authUser, logout, isAdmin } = useAuth();
   const user = propUser || authUser;
+
+  // Permite marcar items exclusivos de administrador con `soloAdmin: true`.
+  const items = menuItems.filter((item) => !item.soloAdmin || isAdmin);
 
   const handleNavigation = async (item, e) => {
     e.preventDefault();
@@ -44,7 +46,7 @@ export default function Sidebar({
   return (
     <aside className="sidebar">
       <nav className="sidebar-menu">
-        {menuItems.map((item) => (
+        {items.map((item) => (
           <button
             type="button"
             key={item.label}

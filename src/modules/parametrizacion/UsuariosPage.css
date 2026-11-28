@@ -120,6 +120,15 @@ div.usuarios-wrapper .datatable-pagination {
   gap: var(--space-4) var(--space-5);
 }
 
+.usuarios-admin-note {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  color: var(--color-text-muted, #6b7280);
+  font-style: italic;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
 .usuarios-rol-btn {
   background-color: var(--color-info-bg);
   border: var(--border-width) solid var(--color-info);

@@ -90,7 +90,7 @@ export default function ImportacionRobotPage() {
   }, [robotState]);
 
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = user?.tipo_usuario === "admin" ? "Administrador" : roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
 
   const [alertInfo, setAlertInfo] = useState({ isOpen: false, type: '', title: '', message: '' });
   const showAlert = (type, message, title = '') => setAlertInfo({ isOpen: true, type, message, title });

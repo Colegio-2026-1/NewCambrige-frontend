@@ -7,7 +7,7 @@ export const obtenerUsuariosRequest = async () => {
 
 // Crear un nuevo usuario
 export const crearUsuarioRequest = async (usuarioData) => {
-  // usuarioData debe tener: { nombre: "...", password: "...", roles: [...] }
+  // usuarioData debe tener: { nombre, documento, password, tipo_usuario, roles: [...] }
   return await axiosClient.post("/api/usuarios/", usuarioData);
 };
 
@@ -16,7 +16,12 @@ export const actualizarUsuarioRequest = async (id, usuarioData) => {
   return await axiosClient.put(`/api/usuarios/${id}`, usuarioData);
 };
 
-// Actualizar los roles del usuario
+// Obtener todas las actividades del sistema
+export const obtenerActividadesRequest = async () => {
+  return await axiosClient.get("/api/usuarios/roles");
+};
+
+// Actualizar los roles (actividades) del usuario
 export const asignarRolesRequest = async (id, rolesData) => {
   return await axiosClient.put(`/api/usuarios/${id}/roles`, rolesData);
 };

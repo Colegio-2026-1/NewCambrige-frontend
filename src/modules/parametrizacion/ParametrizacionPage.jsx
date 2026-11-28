@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Home } from "lucide-react";
 import "./ParametrizacionPage.css";
 
 // ==========================================
@@ -18,11 +17,6 @@ import { Icon } from '@mdi/react';
 import {
   // Iconos para el menú lateral
   mdiHome,
-  mdiViewDashboard,
-  mdiSchool,
-  mdiTshirtCrew,
-  mdiCash,
-  mdiAccountSchool,
   mdiCog,
 
   // Iconos para las tarjetas 
@@ -39,11 +33,11 @@ import {
 // COMPONENTE PRINCIPAL
 // ==========================================
 const ParametrizacionPage = () => {
-  const { user, roles, loadingRoles, logout } = useAuth();
+  const { user, loadingRoles, logout, isAdmin, rolLabel } = useAuth();
   const navigate = useNavigate();
   
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = rolLabel;
   const [selectedMenu, setSelectedMenu] = useState("Parametrización");
 
   // ==========================================
@@ -55,7 +49,7 @@ const ParametrizacionPage = () => {
   ];
 
   const cards = [
-    { title: "Usuarios", iconPath: mdiAccount, path: "/parametrizacion/usuarios" },
+    { title: "Usuarios", iconPath: mdiAccount, path: "/parametrizacion/usuarios", soloAdmin: true },
     { title: "Año escolar", iconPath: mdiCalendar, path: "/parametrizacion/anio-escolar" },
     { title: "Pruebas", iconPath: mdiTestTube, path: "/parametrizacion/pruebas" },
     { title: "Instrumentos", iconPath: mdiGuitarElectric, path: "/parametrizacion/instrumentos" },
@@ -63,6 +57,8 @@ const ParametrizacionPage = () => {
     { title: "Libros", iconPath: mdiBook, path: "/parametrizacion/libros" },
     { title: "Asignar titulares", iconPath: mdiAccountGroup, path: "/parametrizacion/titulares" },
   ];
+
+  const cardsVisibles = cards.filter((card) => !card.soloAdmin || isAdmin);
 
   // ==========================================
   // RENDERIZADO DE LA VISTA
@@ -90,7 +86,7 @@ const ParametrizacionPage = () => {
       >
         <div className="param-page-content">
           <div className="param-grid-container">
-            {cards.map((card, index) => (
+            {cardsVisibles.map((card, index) => (
               <button 
                 key={index} 
                 className="param-card" 

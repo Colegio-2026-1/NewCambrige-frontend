@@ -23,9 +23,9 @@ const InventarioPage = () => {
   const { user, roles } = useAuth();
 
   const primerRol = roles?.[0];
-  const rolTexto = typeof primerRol === 'object' ? primerRol.nombre : (primerRol || "Banda");
+  const rolTexto = user?.tipo_usuario === "admin" ? "Administrador" : (typeof primerRol === 'object' ? primerRol.nombre : (primerRol || "Banda"));
 
-  if (inventario.loading) return <div>Cargando...</div>;
+
 
   const menuBanda = [
     { label: "Inicio", path: "/banda", icon: <Home size={18} /> },

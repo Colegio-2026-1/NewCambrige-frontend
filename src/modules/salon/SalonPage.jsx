@@ -20,20 +20,20 @@ import "./SalonPage.css";
 
 export default function SalonPage() {
   const navigate = useNavigate();
-  const { user, roles, loadingRoles, logout } = useAuth();
+  const { user, roles, loadingRoles, logout, isAdmin, rolLabel } = useAuth();
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = rolLabel;
   const selectedMenu = "Salón";
 
   const modulos = [
-    { label: "Inicio", icon: <Home />, path: "/home" , roles: ["titular ", "admin"]},
+    { label: "Inicio", icon: <Home />, path: "/home" , roles: ["titular", "admin"]},
     { label: "Salón", icon: <Icon path={mdiSchool} size={1} />, path: "/salon/", roles: ["admin", "titular"] },
   ];
 
   const menuItems = modulos.filter(modulo => {
     if (!modulo) return false;
     if (!modulo.roles || !Array.isArray(modulo.roles) || modulo.roles.length === 0) return true;
-    return roles.some(r => modulo.roles.includes(r));
+    return isAdmin || roles.some(r => modulo.roles.includes(r));
   });
 
   const cards = [

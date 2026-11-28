@@ -80,7 +80,7 @@ const COLUMNS = [
 ];
 
 export default function AsignacionesPage() {
-  const { user, roles, loadingRoles } = useAuth();
+  const { user, roles, loadingRoles, isAdmin, rolLabel } = useAuth();
   const navigate = useNavigate();
 
   // ── Estados de la interfaz ──────────────────────────────────────────────────
@@ -242,7 +242,7 @@ export default function AsignacionesPage() {
     codigo: "", nombre: "", grado: "", grupo: "", anio: ""
   });
 
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = rolLabel;
 
   // ── Carga de periodos ────────────────────────────────────────────────────────
   const cargarPeriodos = async () => {
@@ -414,24 +414,23 @@ export default function AsignacionesPage() {
       label: "Asignación Uniformes",
       icon: <Icon path={mdiTshirtCrew} size={1} />,
       path: "/uniformes/asignaciones",
-      roles: ["admin", "titular", "uniformes"]
+      roles: ["uniformes"]
     },
     {
       label: "Inventario Uniformes",
       icon: <Icon path={mdiHanger} size={1} />,
       path: "/uniformes/inventario",
-      roles: ["admin", "titular", "uniformes"]
+      roles: ["uniformes"]
     }
   ];
 
   const sidebarMenuItems = modulos.filter(modulo =>
     !modulo.roles ||
+    isAdmin ||
     roles.some(rol => modulo.roles.includes(rol))
   );
 
-  const tieneAccesoModulo = roles.some(
-    rol => ["admin", "titular","uniformes"].includes(rol)
-  );
+  const tieneAccesoModulo = isAdmin || roles.includes("uniformes");
 
   useEffect(() => {
     if (!loadingRoles && !tieneAccesoModulo) {

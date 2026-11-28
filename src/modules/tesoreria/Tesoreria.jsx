@@ -17,9 +17,9 @@ import "./Tesoreria.css"; // Opcional: si quieres estilos específicos
 
 const Tesoreria = () => {
   const navigate = useNavigate();
-  const { user, roles, loadingRoles, logout } = useAuth();
+  const { user, roles, loadingRoles, logout, isAdmin, rolLabel } = useAuth();
   const userName = user?.nombre || "Usuario";
-  const rol = roles[0] || (loadingRoles ? "Cargando rol..." : "Sin rol");
+  const rol = rolLabel;
   const selectedMenu = "Tesorería";
 
   // Cards (submódulos de tesorería)
@@ -39,7 +39,7 @@ const Tesoreria = () => {
   const sidebarMenuItems = modulos.filter(modulo => {
     if (!modulo) return false;
     if (!modulo.roles || !Array.isArray(modulo.roles) || modulo.roles.length === 0) return true;
-    return roles.some(rol => modulo.roles.includes(rol));
+    return isAdmin || roles.some(rol => modulo.roles.includes(rol));
   });
 
   const handleCardClick = (path) => {
