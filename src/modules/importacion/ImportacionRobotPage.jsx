@@ -165,12 +165,16 @@ export default function ImportacionRobotPage() {
         resScraping = await iniciarScrapingDocentesRequest();
       }
 
+      const detalleError = resScraping.data.detalle_error
+        ? `\nDetalle: ${resScraping.data.detalle_error}`
+        : "";
+
       if (resScraping.data.estado === "error") {
         setRobotState("error");
-        setMensaje("Algo falló, revisa credenciales y conexión a internet");
+        setMensaje(`Algo falló, revisa credenciales y conexión a internet.${detalleError}`);
       } else if (resScraping.data.estado === "completado_con_errores") {
         setRobotState("error");
-        setMensaje("Scraping finalizado, pero hubo algunos errores de extracción.");
+        setMensaje(`Scraping finalizado, pero hubo algunos errores de extracción.${detalleError}`);
       } else {
         setRobotState("success");
         setMensaje("Scraping finalizado. Esperando validación...");
@@ -182,9 +186,10 @@ export default function ImportacionRobotPage() {
       }
 
     } catch (error) {
-      showAlert("error", "Ocurrió un error al contactar al servidor.");
+      const detalle = error.response?.data?.detail || error.message;
+      showAlert("error", detalle || "Ocurrió un error al contactar al servidor.");
       setRobotState("error");
-      setMensaje("Algo falló, revisa credenciales y conexión a internet");
+      setMensaje(detalle || "Algo falló, revisa credenciales y conexión a internet");
     }
   };
 
